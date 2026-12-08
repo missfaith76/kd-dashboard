@@ -4,6 +4,7 @@ import { Today } from './screens/Today';
 import { Daily } from './screens/Daily';
 import { Materials } from './screens/Materials';
 import { SiteInfo } from './screens/SiteInfo';
+import { Labor } from './screens/Labor';
 import { loadSample } from './store/sample';
 
 const VIEWS = [
@@ -11,6 +12,7 @@ const VIEWS = [
   { id: 'daily', label: '② 작업일보' },
   { id: 'materials', label: '③ 자재·단가' },
   { id: 'site', label: '⑤ 현장 정보' },
+  { id: 'labor', label: '⑧ 노무비 사용 내역서' },
 ] as const;
 export type View = (typeof VIEWS)[number]['id'];
 
@@ -93,7 +95,7 @@ export default function App() {
               <button className="btn" onClick={() => { loadSample(); location.hash = 'today'; }}>예시 데이터로 둘러보기</button>
             </div>
           </div>
-        ) : view === 'today' ? <Today /> : view === 'daily' ? <Daily /> : view === 'materials' ? <Materials /> : <SiteInfo />}
+        ) : view === 'today' ? <Today /> : view === 'daily' ? <Daily /> : view === 'materials' ? <Materials /> : view === 'labor' ? <Labor /> : <SiteInfo />}
       </main>
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>
