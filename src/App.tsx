@@ -5,6 +5,7 @@ import { Daily } from './screens/Daily';
 import { Materials } from './screens/Materials';
 import { SiteInfo } from './screens/SiteInfo';
 import { Labor } from './screens/Labor';
+import { SiteSwitcher } from './screens/SiteSwitcher';
 import { loadSample } from './store/sample';
 
 const VIEWS = [
@@ -78,6 +79,7 @@ export default function App() {
     <div className="app">
       <nav className="side" aria-label="메뉴">
         <div className="brand">현장 대시보드</div>
+        <SiteSwitcher className="pc-only" />
         {VIEWS.map((v) => (
           <a key={v.id} href={`#${v.id}`} className={view === v.id ? 'on' : ''} aria-current={view === v.id ? 'page' : undefined}>{v.label}</a>
         ))}
@@ -86,6 +88,7 @@ export default function App() {
         <span>⑦ 설정 (추가 구축)</span>
       </nav>
       <main className="main">
+        <SiteSwitcher className="m-only" />
         {!site && view !== 'site' ? (
           <div className="panel empty">
             <h1>현장을 먼저 등록하세요</h1>

@@ -1,6 +1,6 @@
 import { SaveBadge } from '../App';
 import { addDays, koDate, kzNow, priceState, scopeLabor, warnings, logWorkers } from '../domain/rules';
-import { currentSite, useDB } from '../store/repo';
+import { currentSite, update, useDB } from '../store/repo';
 
 export function Today() {
   const db = useDB();
@@ -19,6 +19,11 @@ export function Today() {
   const planned = labor.reduce((s, x) => s + x.planned, 0);
   const actual = labor.reduce((s, x) => s + x.actual, 0);
   const progress = planned ? labor.reduce((s, x) => s + Math.min(x.actual, x.planned), 0) / planned : 0;
+  // 다른 현장의 경고도 한 줄로 알려준다 (현장이 여러 곳일 때)
+  const others = db.sites.filter((s) => s.id !== site.id).map((s) => ({
+    s,
+    n: warnings(s, db.logs.filter((l) => l.siteId === s.id), db.materials.filter((m) => m.siteId === s.id), db.scopes.filter((x) => x.siteId === s.id)).length,
+  })).filter((x) => x.n > 0);
   const href = { daily: '#daily', materials: '#materials', site: '#site' } as const;
 
   return (
@@ -30,6 +35,15 @@ export function Today() {
         </div>
         <SaveBadge />
       </header>
+
+      {others.length > 0 && (
+        <div className="note" style={{ marginBottom: 12 }}>
+          다른 현장 경고:{' '}
+          {others.map(({ s, n }) => (
+            <button key={s.id} className="chip" style={{ marginRight: 6 }} onClick={() => update((d) => ({ ...d, currentSiteId: s.id }))}>{s.name} · {n}건 보기</button>
+          ))}
+        </div>
+      )}
 
       {ws.length > 0 && (
         <section className="cards" aria-label="경고">

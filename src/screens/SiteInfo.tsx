@@ -251,9 +251,11 @@ export function SiteInfo() {
   if (!site) {
     return (
       <>
-        <div className="top"><h1>현장 등록</h1><SaveBadge /></div>
+        <div className="top"><h1>{db.sites.length ? '새 현장 추가' : '현장 등록'}</h1><SaveBadge /></div>
+        {db.sites.length > 0 && <p className="sub">등록하면 이 현장으로 바뀝니다. 다른 현장 데이터는 그대로 있고, 메뉴 위 현장 이름에서 언제든 바꿀 수 있습니다.</p>}
         <SiteFormPanel
           initial={{ name: '', client: '', contractor: '', city: '', startDate: new Date().toISOString().slice(0, 10) }}
+          onCancel={db.sites.length ? () => { update((d) => ({ ...d, currentSiteId: d.sites[d.sites.length - 1].id })); location.hash = 'today'; } : undefined}
           onSave={(f) => {
             const s = newSite(f);
             update((d) => ({ ...d, sites: [...d.sites, s], currentSiteId: s.id }));
