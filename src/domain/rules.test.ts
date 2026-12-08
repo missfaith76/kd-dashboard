@@ -117,3 +117,11 @@ describe('추가 인원', () => {
     expect(logWorkers({ workers: { localSkilled: 1, localHelper: 1, korean: 0 } })).toBe(2);
   });
 });
+
+describe('견적 외 자재', () => {
+  const base: Material = { id: 'x', siteId: 's', name: '앵커', spec: '', unit: '개', qty: 10, quotedPrice: 0, actualPrice: 500, source: 'local', shippingCost: null, shippingInQuote: false, boughtOn: null, receiptPhotoId: null };
+  it('견적 단가 0이면 견적 외 상태이고 평균 오차에서 빠진다', () => {
+    expect(priceState(base)).toBe('extra');
+    expect(averagePriceGap([base, { ...base, id: 'y', quotedPrice: 100, actualPrice: 110 }])).toBeCloseTo(0.1);
+  });
+});

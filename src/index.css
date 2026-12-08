@@ -68,7 +68,7 @@ th { color: var(--muted); font-size: 13px; font-weight: 500; }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 tr.sel { outline: 2px solid var(--primary); outline-offset: -2px; }
 tr.over { background: var(--red-bg); } tr.shipping { background: var(--orange-bg); } tr.missing { color: #777; }
-.st-over { color: var(--red); font-weight: 700; } .st-shipping { color: var(--orange); font-weight: 700; } .st-ok { color: var(--green); font-weight: 700; }
+.st-over { color: var(--red); font-weight: 700; } .st-shipping { color: var(--orange); font-weight: 700; } .st-ok { color: var(--green); font-weight: 700; } .st-extra { color: var(--orange); font-weight: 700; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { border: 1px solid #ccc; background: #fff; border-radius: 999px; padding: 6px 14px; min-height: 36px; }
 .chip.on { border: 2px solid var(--primary); font-weight: 700; }

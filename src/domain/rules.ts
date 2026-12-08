@@ -56,7 +56,8 @@ export function messengerText(log: DailyLog): string {
 }
 
 // ---------- 자재 단가 ----------
-export type PriceState = 'missing' | 'ok' | 'over' | 'shipping';
+/** extra = 견적에 없던 자재 (견적 단가 0): 그대로 숨은 원가 */
+export type PriceState = 'missing' | 'ok' | 'over' | 'shipping' | 'extra';
 
 export function priceDiff(m: Material): number | null {
   if (m.actualPrice == null || m.quotedPrice <= 0) return null;
@@ -69,6 +70,7 @@ export function shippingMissing(m: Material): boolean {
 
 /** 표에 보이는 대표 상태: 미입력 → 초과 → 운송비 누락 → 정상 */
 export function priceState(m: Material): PriceState {
+  if (m.quotedPrice <= 0) return 'extra';
   const d = priceDiff(m);
   if (d == null) return 'missing';
   if (d > PRICE_TOLERANCE) return 'over';
@@ -81,7 +83,7 @@ export function averagePriceGap(ms: Material[]): number | null {
   let quoted = 0;
   let actual = 0;
   for (const m of ms) {
-    if (m.actualPrice == null) continue;
+    if (m.actualPrice == null || m.quotedPrice <= 0) continue;
     quoted += m.quotedPrice * m.qty;
     actual += m.actualPrice * m.qty;
   }
