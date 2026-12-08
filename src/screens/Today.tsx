@@ -1,5 +1,5 @@
 import { SaveBadge } from '../App';
-import { addDays, koDate, kzNow, priceState, scopeLabor, warnings, workerTotal } from '../domain/rules';
+import { addDays, koDate, kzNow, priceState, scopeLabor, warnings, logWorkers } from '../domain/rules';
 import { currentSite, useDB } from '../store/repo';
 
 export function Today() {
@@ -51,7 +51,7 @@ export function Today() {
               {last?.tomorrow.length ? <div className="note">어제 적은 명일 계획: {last.tomorrow.join(', ')}</div> : null}
             </>
           ) : (
-            <div className="note">오늘 일보 작성 완료 · 작업자 {workerTotal(todayLog.workers)}명</div>
+            <div className="note">오늘 일보 작성 완료 · 작업자 {logWorkers(todayLog)}명</div>
           )}
           <a className="btn" href="#materials" style={{ display: 'flex', justifyContent: 'space-between' }}>구매가 미입력 자재 <b>{missingPrice}품목</b></a>
           <a className="btn" href="#daily" style={{ display: 'flex', justifyContent: 'space-between' }}>전달 완료 표시 안 한 일보 (7일) <b>{unsent}건</b></a>
@@ -73,7 +73,7 @@ export function Today() {
           </div>
           {last ? (
             <div>
-              <div className="sub">최근 일보 · {koDate(last.date)} · 작업자 {workerTotal(last.workers)}명</div>
+              <div className="sub">최근 일보 · {koDate(last.date)} · 작업자 {logWorkers(last)}명</div>
               <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{last.lines.filter((l) => l.text).map((l, i) => <li key={i}>{l.text}</li>)}</ul>
             </div>
           ) : <div className="sub">아직 작성된 일보가 없습니다.</div>}

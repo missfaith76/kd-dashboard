@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SaveBadge, toast } from '../App';
-import { addDays, koDate, kzNow, messengerText, workerTotal } from '../domain/rules';
-import type { DailyLog, WorkerKind } from '../domain/types';
+import { addDays, koDate, kzNow, logWorkers, messengerText } from '../domain/rules';
+import type { DailyLog, RoleCount, WorkerKind } from '../domain/types';
 import { WORKER_LABEL } from '../domain/types';
 import { currentSite, deletePhoto, getPhoto, putPhoto, shrinkImage, uid, update, useDB } from '../store/repo';
 
@@ -21,8 +21,13 @@ export function Daily() {
     const prev = db.logs.filter((l) => l.siteId === site.id && l.date < date).sort((a, b) => b.date.localeCompare(a.date))[0];
     return {
       id, siteId: site.id, date,
-      staff: site.fixedStaff.map((s) => ({ ...s })),
+      staff: [
+        ...site.fixedStaff.map((s) => ({ ...s })),
+        // 전날 일보에서 추가했던 역할은 다음 날에도 이어서 보여준다
+        ...(prev?.staff ?? []).filter((x) => !site.fixedStaff.some((f) => f.role === x.role)).map((x) => ({ ...x })),
+      ],
       workers: prev ? { ...prev.workers } : { localSkilled: 0, localHelper: 0, korean: 0 },
+      extraWorkers: (prev?.extraWorkers ?? []).map((x) => ({ ...x })),
       lines: (prev?.tomorrow.length ? prev.tomorrow : ['']).map((text) => ({ scopeId: null, text, people: null })),
       tomorrow: [''], photoIds: [], status: 'draft', updatedAt: '',
     };
@@ -37,7 +42,26 @@ export function Daily() {
     });
 
   const text = messengerText(log);
-  const total = workerTotal(log.workers);
+  const total = logWorkers(log);
+  const extras = log.extraWorkers ?? [];
+  const [newName, setNewName] = useState('');
+  const [newKind, setNewKind] = useState<'staff' | 'worker'>('worker');
+  const clamp = (v: number) => Math.max(0, Math.min(100, v || 0));
+  const setStaff = (i: number, v: number) => save({ staff: log.staff.map((x, j) => (j === i ? { ...x, count: clamp(v) } : x)) });
+  const setExtra = (i: number, v: number) => save({ extraWorkers: extras.map((x, j) => (j === i ? { ...x, count: clamp(v) } : x)) });
+  function addRole(e: React.FormEvent) {
+    e.preventDefault();
+    const name = newName.trim();
+    if (!name) return toast('추가할 역할 이름을 적어 주세요');
+    const taken = [...log.staff.map((x) => x.role), ...extras.map((x) => x.role), ...KINDS.map((k) => WORKER_LABEL[k])];
+    if (taken.includes(name)) return toast('이미 있는 이름입니다. 숫자만 바꿔 주세요');
+    const row: RoleCount = { role: name, count: 1 };
+    if (newKind === 'staff') save({ staff: [...log.staff, row] });
+    else save({ extraWorkers: [...extras, row] });
+    setNewName('');
+    toast(`${name} 1명을 추가했습니다`);
+  }
+  const fixedRoles = new Set(site.fixedStaff.map((f) => f.role));
   const assigned = log.lines.reduce((s, l) => s + (l.people ?? 0), 0);
   const setWorker = (k: WorkerKind, v: number) => save({ workers: { ...log.workers, [k]: Math.max(0, Math.min(100, v || 0)) } });
 
@@ -94,13 +118,17 @@ export function Daily() {
         <div className="grow" style={{ flex: '3 1 460px', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <section className="panel" aria-label="투입인원">
             <h2>투입인원</h2>
-            <details>
+            <details open={log.staff.some((x) => !fixedRoles.has(x.role)) || undefined}>
               <summary style={{ cursor: 'pointer' }}>관리 인원 {log.staff.reduce((s, x) => s + x.count, 0)}명 (현장 정보의 고정 인원에서 채움 · 바뀐 날만 고치세요)</summary>
               <div className="grid3" style={{ marginTop: 10 }}>
                 {log.staff.map((s, i) => (
-                  <label key={s.role} className="inl">{s.role}
-                    <input type="number" min={0} max={20} value={s.count} onChange={(e) => save({ staff: log.staff.map((x, j) => (j === i ? { ...x, count: Math.max(0, +e.target.value || 0) } : x)) })} />
-                  </label>
+                  <div key={s.role} className="inl">
+                    <label htmlFor={`staff-${i}`}>{s.role}</label>
+                    <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                      <input id={`staff-${i}`} type="number" min={0} max={100} value={s.count} onChange={(e) => setStaff(i, +e.target.value)} />
+                      {!fixedRoles.has(s.role) && <button type="button" className="btn" aria-label={`${s.role} 빼기`} onClick={() => save({ staff: log.staff.filter((_, j) => j !== i) })}>✕</button>}
+                    </span>
+                  </div>
                 ))}
               </div>
             </details>
@@ -109,6 +137,15 @@ export function Daily() {
                 <label key={k} className="inl">{WORKER_LABEL[k]}
                   <input type="number" min={0} max={100} value={log.workers[k]} onChange={(e) => setWorker(k, +e.target.value)} />
                 </label>
+              ))}
+              {extras.map((x, i) => (
+                <div key={x.role} className="inl">
+                  <label htmlFor={`extra-${i}`}>{x.role}</label>
+                  <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                    <input id={`extra-${i}`} type="number" min={0} max={100} value={x.count} onChange={(e) => setExtra(i, +e.target.value)} />
+                    <button type="button" className="btn" aria-label={`${x.role} 빼기`} onClick={() => save({ extraWorkers: extras.filter((_, j) => j !== i) })}>✕</button>
+                  </span>
+                </div>
               ))}
             </div>
             <div className="m-only" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -121,7 +158,24 @@ export function Daily() {
                   </div>
                 </div>
               ))}
+              {extras.map((x, i) => (
+                <div key={x.role} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>{x.role}
+                  <div className="stepper">
+                    <button type="button" aria-label={`${x.role} 빼기`} onClick={() => (x.count <= 1 ? save({ extraWorkers: extras.filter((_, j) => j !== i) }) : setExtra(i, x.count - 1))}>−</button>
+                    <b>{x.count}</b>
+                    <button type="button" aria-label={`${x.role} 더하기`} onClick={() => setExtra(i, x.count + 1)}>+</button>
+                  </div>
+                </div>
+              ))}
             </div>
+            <form className="addrole" onSubmit={addRole}>
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="추가할 인원 (예: 용접 기능공, 통역 2)" aria-label="추가할 인원 이름" />
+              <select value={newKind} onChange={(e) => setNewKind(e.target.value as 'staff' | 'worker')} aria-label="구분">
+                <option value="worker">작업자로 (합계에 포함)</option>
+                <option value="staff">관리 인원으로 (통역·감독 등)</option>
+              </select>
+              <button className="btn">+ 추가</button>
+            </form>
             <div style={{ textAlign: 'right', fontWeight: 700 }}>작업자 합계 {total}명</div>
           </section>
 

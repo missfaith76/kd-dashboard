@@ -56,6 +56,8 @@ export interface DailyLog {
   date: string;
   staff: RoleCount[];
   workers: Record<WorkerKind, number>;
+  /** 기본 3직종 외에 그날 추가한 작업자 (예: 용접 기능공). 작업자 합계에 들어간다. */
+  extraWorkers?: RoleCount[];
   lines: WorkLine[];
   tomorrow: string[];
   photoIds: string[];

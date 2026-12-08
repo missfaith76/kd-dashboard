@@ -40,10 +40,15 @@ export function workerTotal(w: Record<WorkerKind, number>): number {
   return (w.localSkilled || 0) + (w.localHelper || 0) + (w.korean || 0);
 }
 
+/** 일보 하나의 작업자 합계: 기본 3직종 + 추가 작업자 */
+export function logWorkers(log: Pick<DailyLog, 'workers' | 'extraWorkers'>): number {
+  return workerTotal(log.workers) + (log.extraWorkers ?? []).reduce((s, x) => s + (x.count || 0), 0);
+}
+
 export function messengerText(log: DailyLog): string {
   const lines: string[] = [`${koDate(log.date)}작업일보`, '[ 투입인원 ]'];
   for (const s of log.staff) if (s.count > 0) lines.push(`${s.role} : ${s.count}명`);
-  lines.push(`작업자: ${workerTotal(log.workers)}명`, '', '[작업내용]');
+  lines.push(`작업자: ${logWorkers(log)}명`, '', '[작업내용]');
   for (const l of log.lines) if (l.text.trim()) lines.push(`-. ${l.text.trim()}`);
   lines.push('', '[ 명일작업 계획]');
   for (const t of log.tomorrow) if (t.trim()) lines.push(`-. ${t.trim()}`);
@@ -93,7 +98,7 @@ export function actualPersonDays(logs: DailyLog[]): Map<string, number> {
     if (!scoped.length) continue;
     const assigned = scoped.reduce((s, l) => s + (l.people ?? 0), 0);
     const unassigned = scoped.filter((l) => l.people == null);
-    const rest = Math.max(workerTotal(log.workers) - assigned, 0);
+    const rest = Math.max(logWorkers(log) - assigned, 0);
     const share = unassigned.length ? rest / unassigned.length : 0;
     for (const l of scoped) {
       const v = l.people ?? share;

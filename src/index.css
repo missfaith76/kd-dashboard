@@ -75,8 +75,8 @@ tr.over { background: var(--red-bg); } tr.shipping { background: var(--orange-bg
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; }
 label.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
-label.inl { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-label.inl input { width: 64px; text-align: right; }
+.inl { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.inl input { width: 64px; text-align: right; }
 .stepper { display: flex; align-items: center; gap: 6px; } .stepper button { width: 44px; height: 44px; border: 1px solid #ccc; background: #fff; border-radius: 8px; font-size: 20px; } .stepper b { width: 30px; text-align: center; }
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .photos figure { margin: 0; position: relative; aspect-ratio: 1; background: #e4e4e0; border-radius: 6px; overflow: hidden; }
@@ -84,6 +84,7 @@ label.inl input { width: 64px; text-align: right; }
 .photos button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; }
 pre.msg { margin: 0; background: var(--soft); border-radius: 8px; padding: 14px; font-family: inherit; font-size: 14px; white-space: pre-wrap; }
 .wline { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,3fr) 70px 44px; gap: 8px; margin-bottom: 8px; }
+.addrole { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1.4fr) auto; gap: 8px; border-top: 1px dashed var(--line); padding-top: 12px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--primary); color: #fff; padding: 10px 18px; border-radius: 999px; z-index: 20; }
 .empty { text-align: center; padding: 40px 20px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .sticky-foot { display: none; }
@@ -91,6 +92,8 @@ pre.msg { margin: 0; background: var(--soft); border-radius: 8px; padding: 14px;
 @media (max-width: 760px) {
   .wline { grid-template-columns: minmax(0,1fr) 70px 44px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
   .wline > select { grid-column: 1 / -1; }
+  .addrole { grid-template-columns: minmax(0,1fr) auto; }
+  .addrole > input { grid-column: 1 / -1; }
   .toast { bottom: 150px; max-width: 90vw; text-align: center; }
   .app { flex-direction: column; }
   .side { position: fixed; bottom: 0; left: 0; right: 0; width: auto; flex-direction: row; padding: 6px; gap: 2px; z-index: 10; overflow-x: auto; }

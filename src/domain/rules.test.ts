@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
-import { actualPersonDays, averagePriceGap, koDate, messengerText, priceState, scopeLabor, warnings, kzNow } from './rules';
+import { actualPersonDays, averagePriceGap, koDate, messengerText, priceState, scopeLabor, warnings, kzNow, logWorkers } from './rules';
 import { parseQuote, quoteTemplate } from './quoteImport';
 import type { DailyLog, Material, Scope, Site } from './types';
 
@@ -96,5 +96,24 @@ describe('견적 가져오기', () => {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['x']]), 'Sheet1');
     expect(parseQuote(buf(wb), []).ok).toBe(false);
+  });
+});
+
+describe('추가 인원', () => {
+  it('추가 작업자는 작업자 합계에 들어가고, 추가 관리 인원은 역할 줄로 나온다', () => {
+    const log = {
+      id: 's:2026-12-07', siteId: 's', date: '2026-12-07',
+      staff: [{ role: '현장통역', count: 1 }, { role: '통역 2', count: 1 }],
+      workers: { localSkilled: 3, localHelper: 2, korean: 1 },
+      extraWorkers: [{ role: '용접 기능공', count: 2 }],
+      lines: [{ scopeId: null, text: '1층 배관', people: null }], tomorrow: [], photoIds: [], status: 'done' as const, updatedAt: '',
+    };
+    expect(logWorkers(log)).toBe(8);
+    const t = messengerText(log);
+    expect(t).toContain('통역 2 : 1명');
+    expect(t).toContain('작업자: 8명');
+  });
+  it('예전 일보(추가 작업자 없음)도 그대로 계산된다', () => {
+    expect(logWorkers({ workers: { localSkilled: 1, localHelper: 1, korean: 0 } })).toBe(2);
   });
 });
