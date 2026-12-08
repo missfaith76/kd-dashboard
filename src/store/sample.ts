@@ -1,0 +1,47 @@
+// 검수용 예시 데이터: 실제 데이터 없이 화면을 둘러볼 수 있게 한다.
+import { addDays, isWorkday, kzNow } from '../domain/rules';
+import type { DailyLog, Material, Scope } from '../domain/types';
+import { newSite, uid, update } from './repo';
+
+export function loadSample(now = new Date()) {
+  const today = kzNow(now).date;
+  const site = newSite({ name: '[예시] 알마티 물류센터 CCTV·출입통제', client: '예시 발주처', contractor: '예시 원청', city: '알마티', startDate: addDays(today, -20) });
+  const sc = (location: string, workType: string, worker: Scope['worker'], plannedPeople: number, plannedDays: number): Scope =>
+    ({ id: uid(), siteId: site.id, location, workType, worker, plannedPeople, plannedDays });
+  const scopes = [
+    sc('지하 1층 전기실', '배관', 'localSkilled', 4, 6),
+    sc('1층 물류동', '배선', 'localHelper', 3, 8),
+    sc('2층 사무동', '배선', 'localSkilled', 2, 5),
+    sc('서버실', '기타(랙 설치)', 'korean', 1, 4),
+  ];
+  const m = (name: string, spec: string, unit: string, qty: number, quotedPrice: number, actualPrice: number | null, source: Material['source'] = 'local', shippingCost: number | null = null, shippingInQuote = false): Material =>
+    ({ id: uid(), siteId: site.id, name, spec, unit, qty, quotedPrice, actualPrice, source, shippingCost, shippingInQuote, boughtOn: actualPrice ? addDays(today, -15) : null, receiptPhotoId: null });
+  const materials = [
+    m('전선관 CD', '22mm', 'm', 600, 210, 225),
+    m('케이블 트레이', '300×100', 'm', 120, 4800, 4900),
+    m('UTP 케이블', 'CAT6 305m', '박스', 40, 38000, 36500, 'korea', 180000, false),
+    m('CCTV 카메라', '4MP 돔', '대', 32, 52000, 58000),
+    m('NVR', '32채널', '대', 1, 420000, null, 'korea'),
+    m('출입통제 리더기', 'RF카드', '대', 12, 61000, null),
+  ];
+  const logs: DailyLog[] = [];
+  const lines = [
+    ['지하 1층 전기실 전선관 배관', 0], ['지하 1층 전기실 전선관 배관', 0], ['1층 물류동 UTP 포설', 1], ['1층 물류동 UTP 포설', 1],
+    ['1층 물류동 UTP 포설', 1], ['2층 사무동 CCTV 배선', 2], ['서버실 랙 설치', 3], ['2층 사무동 CCTV 배선', 2],
+  ] as const;
+  let k = 0;
+  for (let i = 12; i >= 1; i--) {
+    const date = addDays(today, -i);
+    if (!isWorkday(site, date)) continue;
+    const [text, si] = lines[k % lines.length];
+    const next = lines[(k + 1) % lines.length][0];
+    k++;
+    logs.push({
+      id: `${site.id}:${date}`, siteId: site.id, date, staff: site.fixedStaff,
+      workers: { localSkilled: 3, localHelper: 2, korean: 1 },
+      lines: [{ scopeId: scopes[si].id, text, people: null }],
+      tomorrow: [next], photoIds: [], status: i > 2 ? 'sent' : 'done', updatedAt: new Date().toISOString(),
+    });
+  }
+  update((d) => ({ ...d, sites: [...d.sites, site], currentSiteId: site.id, scopes: [...d.scopes, ...scopes], materials: [...d.materials, ...materials], logs: [...d.logs, ...logs] }));
+}
