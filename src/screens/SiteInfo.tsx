@@ -123,21 +123,19 @@ function FixedStaff({ site }: { site: Site }) {
     <section className="panel">
       <h2>고정 관리 인원</h2>
       <p className="sub">새 일보에 이 인원이 미리 채워집니다. 0명이면 일보 텍스트에 나오지 않습니다.</p>
-      <table className="tbl">
-        <tbody>
-          {site.fixedStaff.map((r, i) => (
-            <tr key={r.role}>
-              <td>{r.role}</td>
-              <td style={{ width: 110 }}>
-                <input type="number" min={0} value={r.count} aria-label={`${r.role} 인원`}
-                  onChange={(e) => save(site.fixedStaff.map((x, j) => (j === i ? { ...x, count: Math.max(0, Number(e.target.value) || 0) } : x)))} /> 명
-              </td>
-              <td style={{ width: 60 }}><button className="btn" onClick={() => save(site.fixedStaff.filter((_, j) => j !== i))}>삭제</button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <form className="row" onSubmit={(e) => {
+      <div className="staff-list">
+        {site.fixedStaff.map((r, i) => (
+          <div key={r.role} className="staff-row">
+            <label htmlFor={`fs-${i}`}>{r.role}</label>
+            <span className="num-unit">
+              <input id={`fs-${i}`} type="number" min={0} value={r.count}
+                onChange={(e) => save(site.fixedStaff.map((x, j) => (j === i ? { ...x, count: Math.max(0, Number(e.target.value) || 0) } : x)))} />명
+            </span>
+            <button className="btn sm" aria-label={`${r.role} 삭제`} onClick={() => save(site.fixedStaff.filter((_, j) => j !== i))}>삭제</button>
+          </div>
+        ))}
+      </div>
+      <form className="add-line" onSubmit={(e) => {
         e.preventDefault();
         const r = role.trim();
         if (!r || site.fixedStaff.some((x) => x.role === r)) return toast(r ? '이미 있는 역할입니다' : '역할 이름을 입력하세요');
@@ -165,7 +163,7 @@ function Holidays({ site }: { site: Site }) {
         ))}
         {site.holidays.length === 0 && <span className="sub">등록된 휴무일 없음</span>}
       </div>
-      <div className="row">
+      <div className="add-line">
         <input type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label="휴무일 날짜" />
         <button className="btn" disabled={!day} onClick={() => { if (!site.holidays.includes(day)) save([...site.holidays, day]); setDay(''); }}>추가</button>
       </div>

@@ -93,11 +93,20 @@ pre.msg { margin: 0; background: var(--soft); border-radius: 8px; padding: 14px;
 .switcher.m-only { margin: 0 0 12px; }
 .switcher.m-only select { background: var(--panel); color: var(--ink); border-color: var(--line); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.staff-list { display: flex; flex-direction: column; }
+.staff-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eee; }
+.num-unit { display: inline-flex; align-items: center; gap: 6px; }
+.num-unit input { width: 72px; text-align: right; }
+.btn.sm { padding: 6px 12px; font-size: 14px; min-height: 38px; }
+.add-line { display: flex; gap: 8px; margin-top: 12px; }
+.add-line > input { flex: 1 1 auto; min-width: 0; max-width: 260px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--primary); color: #fff; padding: 10px 18px; border-radius: 999px; z-index: 20; }
 .empty { text-align: center; padding: 40px 20px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .sticky-foot { display: none; }
 
 @media (max-width: 760px) {
+  .grid2 { grid-template-columns: minmax(0,1fr); }
+  .staff-row .btn.sm { min-height: 44px; }
   .wline { grid-template-columns: minmax(0,1fr) 70px 44px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
   .wline > select { grid-column: 1 / -1; }
   .addrole { grid-template-columns: minmax(0,1fr) auto; }
