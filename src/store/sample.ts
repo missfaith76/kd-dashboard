@@ -1,6 +1,6 @@
 // 검수용 예시 데이터: 실제 데이터 없이 화면을 둘러볼 수 있게 한다.
 import { addDays, isWorkday, kzNow } from '../domain/rules';
-import type { DailyLog, Material, Scope, Timesheet, Worker } from '../domain/types';
+import type { CashEntry, DailyLog, Material, Scope, Timesheet, Worker } from '../domain/types';
 import { newSite, uid, update } from './repo';
 
 export function loadSample(now = new Date()) {
@@ -54,8 +54,16 @@ export function loadSample(now = new Date()) {
     id: `${site.id}:${month}`, siteId: site.id, month, baseDays: 31,
     rows: { [workers[0].id]: { overtime: 20000, fixedPay: 0, advance: 150000, daysOverride: null }, [workers[2].id]: { overtime: 0, fixedPay: 0, advance: 200000, daysOverride: null }, [workers[5].id]: { overtime: 0, fixedPay: 250000, advance: 0, daysOverride: null } },
   };
+  const ce = (day: number, account: string, memo: string, expense: number, income = 0): CashEntry =>
+    ({ id: uid(), siteId: site.id, date: addDays(`${month}-01`, day - 1), account, memo, income, expense, note: '', order: day });
+  const cash = [
+    ce(1, '식대비', '직원 식대', 20000), ce(2, '차량관리비', '택시', 4100), ce(3, '복지후생비', '부식', 10484),
+    ce(4, '경 비 수 입', '기성 입금', 0, 9600000), ce(4, '부가세(기성)', '기성 부가세', 1536000), ce(5, '현지인인건비', '다니야르 가불', 100000),
+    ce(6, '숙소관리비', '숙소 월세', 400000), ce(8, '자재비', '드라이버, 비스', 15709), ce(9, '티켓비용', '항공권', 61086),
+  ].filter((x) => x.date <= today);
+  const s2 = { ...site, cashOpenings: { [month]: -1930595 } };
   update((d) => ({
-    ...d, sites: [...d.sites, site], currentSiteId: site.id, scopes: [...d.scopes, ...scopes], materials: [...d.materials, ...materials], logs: [...d.logs, ...logs],
+    ...d, cash: [...d.cash, ...cash], sites: [...d.sites, s2], currentSiteId: site.id, scopes: [...d.scopes, ...scopes], materials: [...d.materials, ...materials], logs: [...d.logs, ...logs],
     workers: [...d.workers, ...workers], timesheets: [...d.timesheets, sheet],
   }));
 }

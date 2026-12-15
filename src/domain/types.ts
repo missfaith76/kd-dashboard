@@ -30,6 +30,8 @@ export interface Site {
   startDate: string; // YYYY-MM-DD
   fixedStaff: RoleCount[];
   holidays: string[]; // 휴무일 YYYY-MM-DD
+  /** 출납부 월초 이월금액을 직접 정한 달 (가져온 엑셀 값 등). 없으면 전월 잔액을 이어받음 */
+  cashOpenings?: Record<string, number>;
 }
 
 export interface Scope {
@@ -121,4 +123,17 @@ export interface Timesheet {
   month: string; // YYYY-MM
   baseDays: number; // 기준일수 (기본: 그 달 일수)
   rows: Record<string, PayRow>; // workerId → 항목
+}
+
+/** 출납부 한 줄 */
+export interface CashEntry {
+  id: string;
+  siteId: string;
+  date: string; // YYYY-MM-DD
+  account: string; // 계정과목
+  memo: string; // 적요
+  income: number; // 수입
+  expense: number; // 지출
+  note: string; // 비고
+  order: number; // 같은 날 안의 순서
 }

@@ -2,7 +2,7 @@
 // Supabase 연결 시 같은 모양(DB)을 클라우드에서 읽고 쓰는 구현으로 바꾼다.
 import { del, get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
-import type { DailyLog, Material, PhotoMeta, Scope, Site, Timesheet, Worker } from '../domain/types';
+import type { CashEntry, DailyLog, Material, PhotoMeta, Scope, Site, Timesheet, Worker } from '../domain/types';
 import { DEFAULT_ROLES } from '../domain/types';
 
 export interface DB {
@@ -15,13 +15,14 @@ export interface DB {
   photos: PhotoMeta[];
   workers: Worker[];
   timesheets: Timesheet[];
+  cash: CashEntry[];
   workTypes: string[];
   savedAt: string | null;
 }
 
 const KEY = 'kd-dashboard:v1';
 const empty = (): DB => ({
-  version: 1, currentSiteId: null, sites: [], scopes: [], logs: [], materials: [], photos: [], workers: [], timesheets: [],
+  version: 1, currentSiteId: null, sites: [], scopes: [], logs: [], materials: [], photos: [], workers: [], timesheets: [], cash: [],
   workTypes: ['배관', '배선'], savedAt: null,
 });
 
