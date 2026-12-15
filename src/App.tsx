@@ -6,6 +6,7 @@ import { Materials } from './screens/Materials';
 import { SiteInfo } from './screens/SiteInfo';
 import { Labor } from './screens/Labor';
 import { Cash } from './screens/Cash';
+import { Bills } from './screens/Bills';
 import { SiteSwitcher } from './screens/SiteSwitcher';
 import { loadSample } from './store/sample';
 
@@ -13,6 +14,7 @@ const VIEWS = [
   { id: 'today', label: '① 오늘' },
   { id: 'daily', label: '② 작업일보' },
   { id: 'materials', label: '③ 자재·단가' },
+  { id: 'bills', label: '④ 기성' },
   { id: 'site', label: '⑤ 현장 정보' },
   { id: 'labor', label: '⑧ 노무비 명세서' },
   { id: 'cash', label: '⑨ 출납부' },
@@ -85,7 +87,7 @@ export default function App() {
         {VIEWS.map((v) => (
           <a key={v.id} href={`#${v.id}`} className={view === v.id ? 'on' : ''} aria-current={view === v.id ? 'page' : undefined}>{v.label}</a>
         ))}
-        <span>④ 보고서·기성 (추가 구축)</span>
+        <span>보고서 (추가 구축)</span>
         <span>⑥ 분석 (추가 구축)</span>
         <span>⑦ 설정 (추가 구축)</span>
       </nav>
@@ -100,7 +102,7 @@ export default function App() {
               <button className="btn" onClick={() => { loadSample(); location.hash = 'today'; }}>예시 데이터로 둘러보기</button>
             </div>
           </div>
-        ) : view === 'today' ? <Today /> : view === 'daily' ? <Daily /> : view === 'materials' ? <Materials /> : view === 'labor' ? <Labor /> : view === 'cash' ? <Cash /> : <SiteInfo />}
+        ) : view === 'today' ? <Today /> : view === 'daily' ? <Daily /> : view === 'materials' ? <Materials /> : view === 'labor' ? <Labor /> : view === 'cash' ? <Cash /> : view === 'bills' ? <Bills /> : <SiteInfo />}
       </main>
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>

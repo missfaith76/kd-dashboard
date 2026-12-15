@@ -32,6 +32,8 @@ export interface Site {
   holidays: string[]; // 휴무일 YYYY-MM-DD
   /** 출납부 월초 이월금액을 직접 정한 달 (가져온 엑셀 값 등). 없으면 전월 잔액을 이어받음 */
   cashOpenings?: Record<string, number>;
+  /** 등록한 기성 양식 파일 이름 (파일은 IndexedDB) */
+  billTemplates?: { act?: string; invoice?: string };
 }
 
 export interface Scope {
@@ -136,4 +138,26 @@ export interface CashEntry {
   expense: number; // 지출
   note: string; // 비고
   order: number; // 같은 날 안의 순서
+}
+
+export interface BillItem {
+  name: string; // Наименование работ
+  unit: string; // Ед. (예: Усл)
+  qty: number;
+  net: number; // 부가세 제외 단가
+}
+export type BillStatus = 'draft' | 'submitted' | 'approved' | 'paid';
+/** 기성 1회 (Р-1 완료작업확인서 + 청구서) */
+export interface Bill {
+  id: string;
+  siteId: string;
+  number: string; // 문서 번호 (예: 00000000004)
+  date: string; // 작성일
+  contract: string; // 계약 (예: Договор № … от …)
+  items: BillItem[];
+  vatRate: number;
+  status: BillStatus;
+  submittedOn: string | null;
+  paidOn: string | null;
+  memo: string;
 }

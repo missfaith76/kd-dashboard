@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
-import { actualPersonDays, averagePriceGap, koDate, messengerText, priceState, scopeLabor, warnings, kzNow, logWorkers, payLines, countsFromPresent, daysInMonth } from './rules';
+import { actualPersonDays, averagePriceGap, koDate, messengerText, priceState, scopeLabor, warnings, kzNow, logWorkers, payLines, countsFromPresent, daysInMonth, cashAdvances } from './rules';
 import { parseQuote, quoteTemplate } from './quoteImport';
 import type { DailyLog, Material, Scope, Site, Worker } from './types';
 
@@ -147,5 +147,22 @@ describe('노무비 명세서 (샘플 숫자)', () => {
   it('기준일수 기본값은 그 달 일수, 체크 명단으로 직종별 인원 계산', () => {
     expect(daysInMonth('2026-02')).toBe(28);
     expect(countsFromPresent(['a', 'b', 'c'], [w('a', 1), w('b', 1, 'korean'), w('c', 1, 'localHelper')])).toEqual({ localSkilled: 1, localHelper: 1, korean: 1 });
+  });
+});
+
+describe('출납부 가불 → 통장급여', () => {
+  it('적요에 이름과 가불이 든 현지인인건비 지출만 더한다', () => {
+    const w: Worker = { id: 'a', siteId: 's', name: '아스케르', nameRu: '', kind: 'localSkilled', monthlyWage: 500000, leftOn: null };
+    const cash = [
+      { date: '2026-12-06', account: '현지인인건비', memo: '아스케르 가불', expense: 10000 },
+      { date: '2026-12-08', account: '현지인인건비', memo: '아스케르 가불', expense: 20000 },
+      { date: '2026-12-09', account: '현지인인건비', memo: '아스케르', expense: 450000 },
+      { date: '2026-11-30', account: '현지인인건비', memo: '아스케르 가불', expense: 5000 },
+    ];
+    const adv = cashAdvances('2026-12', [w], cash);
+    expect(adv).toEqual({ a: 30000 });
+    const sheet = { id: 's:2026-12', siteId: 's', month: '2026-12', baseDays: 31, rows: { a: { overtime: 0, fixedPay: 0, advance: 60000, daysOverride: 14 } } };
+    const [l] = payLines('2026-12', [w], [], sheet, adv);
+    expect([l.advance, l.net]).toEqual([90000, 225806 - 90000]);
   });
 });

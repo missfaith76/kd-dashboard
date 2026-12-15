@@ -3,7 +3,7 @@
 import { Fragment, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { SaveBadge, toast } from '../App';
-import { daysInMonth, EMPTY_PAY, fmtKzt, isWeekend, kzNow, payLines, type PayLine } from '../domain/rules';
+import { cashAdvances, daysInMonth, EMPTY_PAY, fmtKzt, isWeekend, kzNow, payLines, type PayLine } from '../domain/rules';
 import { WORKER_LABEL, type PayRow, type Site, type Timesheet, type Worker, type WorkerKind } from '../domain/types';
 import { setAttendance } from '../store/attendance';
 import { currentSite, uid, update, useDB } from '../store/repo';
@@ -20,7 +20,7 @@ export function Labor() {
   const [tab, setTab] = useState<Tab>(workers.length ? 'sheet' : 'roster');
   const sheet = db.timesheets.find((t) => t.id === `${site.id}:${month}`);
   const logs = db.logs.filter((l) => l.siteId === site.id);
-  const lines = payLines(month, workers, logs, sheet);
+  const lines = payLines(month, workers, logs, sheet, cashAdvances(month, workers, db.cash.filter((c) => c.siteId === site.id)));
   const base = sheet?.baseDays || daysInMonth(month);
 
   return (
@@ -135,7 +135,9 @@ function Sheet({ site, month, base, sheet, lines, onRoster }: { site: Site; mont
                   <td rowSpan={2} className="n">{money(l, 'overtime', l.overtime)}</td>
                   <td rowSpan={2} className="n">{money(l, 'fixedPay', l.fixedPay)}</td>
                   <td rowSpan={2} className="n"><b>{fmtKzt(l.total)}</b></td>
-                  <td rowSpan={2} className="n">{money(l, 'advance', l.advance)}</td>
+                  <td rowSpan={2} className="n">{money(l, 'advance', l.advanceManual)}
+                    {l.advanceCash > 0 && <div className="sub" style={{ fontSize: 11 }} title="출납부 현지인인건비 중 적요에 이름과 '가불'이 들어간 지출">+ 출납부 가불 {fmtKzt(l.advanceCash)}</div>}
+                  </td>
                   <td rowSpan={2} className={`n ${l.net < 0 ? 'st-over' : ''}`}><b>{fmtKzt(l.net)}</b></td>
                   <td rowSpan={2} className="n st-over">{l.days}일/{base}일</td>
                 </tr>
@@ -161,7 +163,7 @@ function Sheet({ site, month, base, sheet, lines, onRoster }: { site: Site; mont
         <div className="card"><div className="sub">통장급여 (аванс)</div><div className="big-num">{fmtKzt(T((l) => l.advance))}</div></div>
         <div className="card"><div className="sub">실수령 합계</div><div className="big-num">{fmtKzt(T((l) => l.net))}</div></div>
       </div>
-      <p className="sub">소계(일할) = 월급 × 출근일 ÷ 기준일수. 실수령 = 노무비 총계 − 통장급여. 금액 칸은 입력 후 다른 곳을 누르면 저장됩니다.</p>
+      <p className="sub">소계(일할) = 월급 × 출근일 ÷ 기준일수. 실수령 = 노무비 총계 − 통장급여. 통장급여 = 직접 입력 + ⑨ 출납부에서 적요에 이름과 "가불"을 넣은 현지인인건비 지출. 금액 칸은 입력 후 다른 곳을 누르면 저장됩니다.</p>
     </>
   );
 }

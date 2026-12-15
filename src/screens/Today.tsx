@@ -1,6 +1,7 @@
 import { SaveBadge } from '../App';
 import { addDays, koDate, kzNow, priceState, scopeLabor, warnings, logWorkers } from '../domain/rules';
 import { currentSite, update, useDB } from '../store/repo';
+import { isLate, payDue } from '../domain/billing';
 
 export function Today() {
   const db = useDB();
@@ -24,6 +25,7 @@ export function Today() {
     s,
     n: warnings(s, db.logs.filter((l) => l.siteId === s.id), db.materials.filter((m) => m.siteId === s.id), db.scopes.filter((x) => x.siteId === s.id)).length,
   })).filter((x) => x.n > 0);
+  const lateBills = db.bills.filter((b) => b.siteId === site.id && isLate(b, date));
   const href = { daily: '#daily', materials: '#materials', site: '#site' } as const;
 
   return (
@@ -45,8 +47,14 @@ export function Today() {
         </div>
       )}
 
-      {ws.length > 0 && (
+      {(ws.length > 0 || lateBills.length > 0) && (
         <section className="cards" aria-label="경고">
+          {lateBills.map((b) => (
+            <a key={b.id} href="#bills" className="card red">
+              <b className="k">입금 지연</b>
+              <div style={{ fontSize: 14 }}>기성 № {Number(b.number) || b.number} · 입금 예정 {payDue(b)} 지남</div>
+            </a>
+          ))}
           {ws.map((w, i) => (
             <a key={i} href={href[w.target]} className={`card ${w.kind === 'shipping' ? 'orange' : 'red'}`}>
               <b className="k">{w.title}</b>

@@ -206,11 +206,24 @@ export interface PayLine {
   overtime: number;
   fixedPay: number;
   total: number; // 노무비 총계
-  advance: number; // 통장급여
+  advance: number; // 통장급여 = 직접 입력 + 출납부 가불
+  advanceManual: number;
+  advanceCash: number;
   net: number; // 실수령 = 총계 − 통장급여
 }
 
-export function payLines(month: string, workers: Worker[], logs: DailyLog[], sheet: Timesheet | undefined): PayLine[] {
+/** 출납부의 "현지인인건비 · ○○ 가불" 지출을 사람별로 합친다 (적요에 이름과 "가불"이 들어간 줄) */
+export function cashAdvances(month: string, workers: Worker[], cash: { date: string; account: string; memo: string; expense: number }[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const c of cash) {
+    if (!c.date.startsWith(month) || c.account !== '현지인인건비' || !c.memo.includes('가불')) continue;
+    const w = workers.find((x) => x.name && c.memo.includes(x.name));
+    if (w) out[w.id] = (out[w.id] ?? 0) + c.expense;
+  }
+  return out;
+}
+
+export function payLines(month: string, workers: Worker[], logs: DailyLog[], sheet: Timesheet | undefined, cashAdv: Record<string, number> = {}): PayLine[] {
   const base = sheet?.baseDays || daysInMonth(month);
   const mlogs = logs.filter((l) => l.date.startsWith(month));
   return workers.filter((w) => activeIn(w, month)).map((worker) => {
@@ -225,6 +238,8 @@ export function payLines(month: string, workers: Worker[], logs: DailyLog[], she
     const days = r.daysOverride ?? day.size;
     const subtotal = Math.round((worker.monthlyWage * days) / base);
     const total = subtotal + r.overtime + r.fixedPay;
-    return { worker, day, night, days, subtotal, overtime: r.overtime, fixedPay: r.fixedPay, total, advance: r.advance, net: total - r.advance };
+    const fromCash = cashAdv[worker.id] ?? 0;
+    const advance = r.advance + fromCash;
+    return { worker, day, night, days, subtotal, overtime: r.overtime, fixedPay: r.fixedPay, total, advance, advanceManual: r.advance, advanceCash: fromCash, net: total - advance };
   });
 }

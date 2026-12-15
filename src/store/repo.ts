@@ -2,7 +2,7 @@
 // Supabase 연결 시 같은 모양(DB)을 클라우드에서 읽고 쓰는 구현으로 바꾼다.
 import { del, get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
-import type { CashEntry, DailyLog, Material, PhotoMeta, Scope, Site, Timesheet, Worker } from '../domain/types';
+import type { Bill, CashEntry, DailyLog, Material, PhotoMeta, Scope, Site, Timesheet, Worker } from '../domain/types';
 import { DEFAULT_ROLES } from '../domain/types';
 
 export interface DB {
@@ -16,13 +16,14 @@ export interface DB {
   workers: Worker[];
   timesheets: Timesheet[];
   cash: CashEntry[];
+  bills: Bill[];
   workTypes: string[];
   savedAt: string | null;
 }
 
 const KEY = 'kd-dashboard:v1';
 const empty = (): DB => ({
-  version: 1, currentSiteId: null, sites: [], scopes: [], logs: [], materials: [], photos: [], workers: [], timesheets: [], cash: [],
+  version: 1, currentSiteId: null, sites: [], scopes: [], logs: [], materials: [], photos: [], workers: [], timesheets: [], cash: [], bills: [],
   workTypes: ['배관', '배선'], savedAt: null,
 });
 
@@ -98,3 +99,7 @@ export function importJson(text: string) {
   if (parsed.version !== 1 || !Array.isArray(parsed.sites)) throw new Error('이 대시보드의 백업 파일이 아닙니다');
   update(() => ({ ...empty(), ...parsed }));
 }
+
+// 기성 양식 파일 (현장별, 사용자가 등록한 원본 엑셀)
+export const putTemplate = (siteId: string, kind: 'act' | 'invoice', b: Blob) => set(`tpl:${kind}:${siteId}`, b);
+export const getTemplate = (siteId: string, kind: 'act' | 'invoice') => get<Blob>(`tpl:${kind}:${siteId}`);
