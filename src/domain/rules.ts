@@ -1,5 +1,5 @@
 // 계산 규칙: docs/00-결정사항-총정리.md 4장 (상태와 경고)
-import type { DailyLog, Material, Scope, Site, WorkerKind } from './types';
+import type { DailyLog, Material, PayRow, Scope, Site, Timesheet, Worker, WorkerKind } from './types';
 
 export const PRICE_TOLERANCE = 0.05; // 단가 초과 +5%
 export const LABOR_TOLERANCE = 0.1; // 인력 초과 +10%
@@ -170,4 +170,61 @@ export function fmtKzt(n: number): string {
 export function fmtPct(x: number): string {
   const v = Math.round(x * 1000) / 10;
   return `${v > 0 ? '+' : ''}${v}%`;
+}
+
+// ---------- 노무비 명세서 (ТАБЕЛЬ) ----------
+export const daysInMonth = (month: string) => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+};
+/** 토·일 (명세서의 노란 칸) */
+export const isWeekend = (date: string) => {
+  const w = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return w === 0 || w === 6;
+};
+export const EMPTY_PAY: PayRow = { overtime: 0, fixedPay: 0, advance: 0, daysOverride: null };
+
+/** 이름 체크가 있으면 작업자 수를 명단에서 다시 센다 (추가 작업자는 그대로) */
+export function countsFromPresent(present: string[], workers: Worker[]): Record<WorkerKind, number> {
+  const c: Record<WorkerKind, number> = { localSkilled: 0, localHelper: 0, korean: 0 };
+  for (const id of present) {
+    const w = workers.find((x) => x.id === id);
+    if (w) c[w.kind] += 1;
+  }
+  return c;
+}
+
+/** 그달에 명세서에 나올 사람: 퇴사일이 그달 1일 이후거나 없는 사람 */
+export const activeIn = (w: Worker, month: string) => !w.leftOn || w.leftOn >= `${month}-01`;
+
+export interface PayLine {
+  worker: Worker;
+  day: Set<number>; // 출근한 날짜(일)
+  night: Set<number>;
+  days: number; // 출근일 (수정값 우선)
+  subtotal: number; // 소계(일할) = 월급 × 출근일 ÷ 기준일수
+  overtime: number;
+  fixedPay: number;
+  total: number; // 노무비 총계
+  advance: number; // 통장급여
+  net: number; // 실수령 = 총계 − 통장급여
+}
+
+export function payLines(month: string, workers: Worker[], logs: DailyLog[], sheet: Timesheet | undefined): PayLine[] {
+  const base = sheet?.baseDays || daysInMonth(month);
+  const mlogs = logs.filter((l) => l.date.startsWith(month));
+  return workers.filter((w) => activeIn(w, month)).map((worker) => {
+    const day = new Set<number>();
+    const night = new Set<number>();
+    for (const l of mlogs) {
+      const d = Number(l.date.slice(8, 10));
+      if (l.present?.includes(worker.id)) day.add(d);
+      if (l.night?.includes(worker.id)) night.add(d);
+    }
+    const r = { ...EMPTY_PAY, ...sheet?.rows[worker.id] };
+    const days = r.daysOverride ?? day.size;
+    const subtotal = Math.round((worker.monthlyWage * days) / base);
+    const total = subtotal + r.overtime + r.fixedPay;
+    return { worker, day, night, days, subtotal, overtime: r.overtime, fixedPay: r.fixedPay, total, advance: r.advance, net: total - r.advance };
+  });
 }

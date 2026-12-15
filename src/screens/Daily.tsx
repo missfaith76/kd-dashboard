@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SaveBadge, toast } from '../App';
-import { addDays, koDate, kzNow, logWorkers, messengerText } from '../domain/rules';
+import { activeIn, addDays, koDate, kzNow, logWorkers, messengerText } from '../domain/rules';
 import type { DailyLog, RoleCount, WorkerKind } from '../domain/types';
 import { WORKER_LABEL } from '../domain/types';
+import { setAttendance } from '../store/attendance';
 import { currentSite, deletePhoto, getPhoto, putPhoto, shrinkImage, uid, update, useDB } from '../store/repo';
 
 const KINDS: WorkerKind[] = ['localSkilled', 'localHelper', 'korean'];
@@ -62,6 +63,11 @@ export function Daily() {
     toast(`${name} 1명을 추가했습니다`);
   }
   const fixedRoles = new Set(site.fixedStaff.map((f) => f.role));
+  // 노무비 명세서 명단: 이름에 체크하면 출근 기록과 작업자 수가 같이 바뀐다
+  const roster = db.workers.filter((w) => w.siteId === site.id && activeIn(w, date.slice(0, 7)) && (!w.leftOn || w.leftOn >= date));
+  const present = new Set(log.present ?? []);
+  const nightSet = new Set(log.night ?? []);
+  const byName = present.size > 0;
   const assigned = log.lines.reduce((s, l) => s + (l.people ?? 0), 0);
   const setWorker = (k: WorkerKind, v: number) => save({ workers: { ...log.workers, [k]: Math.max(0, Math.min(100, v || 0)) } });
 
@@ -135,7 +141,7 @@ export function Daily() {
             <div className="grid3 pc-only" style={{ borderTop: '1px solid #eee', paddingTop: 12 }}>
               {KINDS.map((k) => (
                 <label key={k} className="inl">{WORKER_LABEL[k]}
-                  <input type="number" min={0} max={100} value={log.workers[k]} onChange={(e) => setWorker(k, +e.target.value)} />
+                  <input type="number" min={0} max={100} value={log.workers[k]} readOnly={byName} title={byName ? '이름 체크로 자동 계산됩니다' : undefined} style={byName ? { background: 'var(--soft)' } : undefined} onChange={(e) => setWorker(k, +e.target.value)} />
                 </label>
               ))}
               {extras.map((x, i) => (
@@ -152,9 +158,9 @@ export function Daily() {
               {KINDS.map((k) => (
                 <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>{WORKER_LABEL[k]}
                   <div className="stepper">
-                    <button type="button" aria-label={`${WORKER_LABEL[k]} 빼기`} onClick={() => setWorker(k, log.workers[k] - 1)}>−</button>
+                    <button type="button" aria-label={`${WORKER_LABEL[k]} 빼기`} disabled={byName} onClick={() => setWorker(k, log.workers[k] - 1)}>−</button>
                     <b>{log.workers[k]}</b>
-                    <button type="button" aria-label={`${WORKER_LABEL[k]} 더하기`} onClick={() => setWorker(k, log.workers[k] + 1)}>+</button>
+                    <button type="button" aria-label={`${WORKER_LABEL[k]} 더하기`} disabled={byName} onClick={() => setWorker(k, log.workers[k] + 1)}>+</button>
                   </div>
                 </div>
               ))}
@@ -168,6 +174,21 @@ export function Daily() {
                 </div>
               ))}
             </div>
+            {roster.length > 0 ? (
+              <details className="roster" open>
+                <summary>이름으로 체크 · 출근 {present.size} / {roster.length}명{byName ? ' (작업자 수 자동)' : ''}</summary>
+                <div className="roster-grid">
+                  {roster.map((w) => (
+                    <div key={w.id} className={`roster-row ${present.has(w.id) ? 'on' : ''}`}>
+                      <label title={WORKER_LABEL[w.kind]}><input type="checkbox" checked={present.has(w.id)} onChange={(e) => setAttendance(site, date, w.id, 'day', e.target.checked, log)} /> <span className="rn">{w.name}<small className="sub">{WORKER_LABEL[w.kind]}</small></span></label>
+                      <label className="sub"><input type="checkbox" checked={nightSet.has(w.id)} onChange={(e) => setAttendance(site, date, w.id, 'night', e.target.checked, log)} /> 야간</label>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            ) : (
+              <p className="sub">⑧ 노무비 명세서에 작업자 명단을 등록하면 여기서 이름으로 출근 체크를 할 수 있습니다.</p>
+            )}
             <form className="addrole" onSubmit={addRole}>
               <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="추가할 인원 (예: 용접 기능공, 통역 2)" aria-label="추가할 인원 이름" />
               <select value={newKind} onChange={(e) => setNewKind(e.target.value as 'staff' | 'worker')} aria-label="구분">

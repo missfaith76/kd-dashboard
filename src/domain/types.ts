@@ -59,6 +59,10 @@ export interface DailyLog {
   /** 기본 3직종 외에 그날 추가한 작업자 (예: 용접 기능공). 작업자 합계에 들어간다. */
   extraWorkers?: RoleCount[];
   lines: WorkLine[];
+  /** 이름으로 체크한 출근자 (작업자 id). 있으면 작업자 수를 이 명단에서 자동 계산 */
+  present?: string[];
+  /** 야간 근무자 (작업자 id) */
+  night?: string[];
   tomorrow: string[];
   photoIds: string[];
   status: DailyStatus;
@@ -89,4 +93,32 @@ export interface PhotoMeta {
   date: string;
   scopeId: string | null;
   caption: string;
+}
+
+/** 노무비 명세서용 작업자 명단 (현장별) */
+export interface Worker {
+  id: string;
+  siteId: string;
+  name: string; // 이름 (한국어 표기)
+  nameRu: string; // ИМЯ
+  kind: WorkerKind;
+  monthlyWage: number; // 월급 (기준), KZT
+  leftOn: string | null; // 퇴사일
+}
+
+/** 한 사람의 그달 수동 항목 */
+export interface PayRow {
+  overtime: number; // 초과수당(야간) 금액
+  fixedPay: number; // 출근과 관계없는 고정 지급액
+  advance: number; // 통장급여 (аванс)
+  daysOverride: number | null; // 출근일 직접 수정
+}
+
+/** 월별 노무비 명세서 */
+export interface Timesheet {
+  id: string; // `${siteId}:${YYYY-MM}`
+  siteId: string;
+  month: string; // YYYY-MM
+  baseDays: number; // 기준일수 (기본: 그 달 일수)
+  rows: Record<string, PayRow>; // workerId → 항목
 }

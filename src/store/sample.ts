@@ -1,6 +1,6 @@
 // 검수용 예시 데이터: 실제 데이터 없이 화면을 둘러볼 수 있게 한다.
 import { addDays, isWorkday, kzNow } from '../domain/rules';
-import type { DailyLog, Material, Scope } from '../domain/types';
+import type { DailyLog, Material, Scope, Timesheet, Worker } from '../domain/types';
 import { newSite, uid, update } from './repo';
 
 export function loadSample(now = new Date()) {
@@ -24,6 +24,11 @@ export function loadSample(now = new Date()) {
     m('NVR', '32채널', '대', 1, 420000, null, 'korea'),
     m('출입통제 리더기', 'RF카드', '대', 12, 61000, null),
   ];
+  const wk = (name: string, nameRu: string, kind: Worker['kind'], monthlyWage: number): Worker => ({ id: uid(), siteId: site.id, name, nameRu, kind, monthlyWage, leftOn: null });
+  const workers = [
+    wk('다니야르', 'Данияр', 'localSkilled', 450000), wk('루슬란', 'Руслан', 'localSkilled', 400000), wk('티무르', 'Тимур', 'localSkilled', 600000),
+    wk('세릭', 'Серик', 'localHelper', 300000), wk('아이도스', 'Айдос', 'localHelper', 300000), wk('김현수', '', 'korean', 0),
+  ];
   const logs: DailyLog[] = [];
   const lines = [
     ['지하 1층 전기실 전선관 배관', 0], ['지하 1층 전기실 전선관 배관', 0], ['1층 물류동 UTP 포설', 1], ['1층 물류동 UTP 포설', 1],
@@ -39,9 +44,18 @@ export function loadSample(now = new Date()) {
     logs.push({
       id: `${site.id}:${date}`, siteId: site.id, date, staff: site.fixedStaff,
       workers: { localSkilled: 3, localHelper: 2, korean: 1 },
+      present: workers.map((w) => w.id), night: k % 4 === 0 ? [workers[0].id] : [],
       lines: [{ scopeId: scopes[si].id, text, people: null }],
       tomorrow: [next], photoIds: [], status: i > 2 ? 'sent' : 'done', updatedAt: new Date().toISOString(),
     });
   }
-  update((d) => ({ ...d, sites: [...d.sites, site], currentSiteId: site.id, scopes: [...d.scopes, ...scopes], materials: [...d.materials, ...materials], logs: [...d.logs, ...logs] }));
+  const month = today.slice(0, 7);
+  const sheet: Timesheet = {
+    id: `${site.id}:${month}`, siteId: site.id, month, baseDays: 31,
+    rows: { [workers[0].id]: { overtime: 20000, fixedPay: 0, advance: 150000, daysOverride: null }, [workers[2].id]: { overtime: 0, fixedPay: 0, advance: 200000, daysOverride: null }, [workers[5].id]: { overtime: 0, fixedPay: 250000, advance: 0, daysOverride: null } },
+  };
+  update((d) => ({
+    ...d, sites: [...d.sites, site], currentSiteId: site.id, scopes: [...d.scopes, ...scopes], materials: [...d.materials, ...materials], logs: [...d.logs, ...logs],
+    workers: [...d.workers, ...workers], timesheets: [...d.timesheets, sheet],
+  }));
 }

@@ -100,6 +100,33 @@ pre.msg { margin: 0; background: var(--soft); border-radius: 8px; padding: 14px;
 .btn.sm { padding: 6px 12px; font-size: 14px; min-height: 38px; }
 .add-line { display: flex; gap: 8px; margin-top: 12px; }
 .add-line > input { flex: 1 1 auto; min-width: 0; max-width: 260px; }
+.roster { border-top: 1px dashed var(--line); padding-top: 10px; }
+.roster summary { cursor: pointer; font-weight: 600; }
+.roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin-top: 10px; }
+.roster-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.roster-row.on { border-color: var(--primary); background: var(--soft); }
+.roster-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
+.roster-row input[type=checkbox] { width: 18px; height: 18px; flex: none; }
+.roster-row .rn { display: flex; flex-direction: column; line-height: 1.2; white-space: nowrap; }
+.roster-row .rn small { font-size: 11px; }
+.roster-row label.sub { white-space: nowrap; }
+.ts { font-size: 13px; width: max-content; min-width: 100%; }
+.ts th, .ts td { padding: 4px 6px; text-align: center; border: 1px solid #e3e3e3; }
+.ts td.n { text-align: right; }
+.ts .ts-name { text-align: left; min-width: 110px; position: sticky; left: 0; background: var(--panel); z-index: 1; }
+.ts .ts-d { width: 26px; min-width: 26px; padding: 4px 0; }
+.ts .we { background: #fff6b3; }
+.ts .ts-c { padding: 0; width: 26px; min-width: 26px; }
+.ts .ts-k { color: var(--muted); font-size: 11px; }
+.ts-b { width: 100%; height: 26px; min-height: 0; border: 0; background: transparent; cursor: pointer; padding: 0; font-weight: 700; color: var(--primary); }
+.ts-b:hover:not(:disabled) { background: var(--soft); }
+.ts-b.on { color: #1f5fbf; }
+.ts-b:disabled { cursor: default; }
+.ts-night td { border-top: 1px dashed #eee; }
+.ts-sum td { background: var(--soft); font-weight: 700; }
+.ts-in { width: 84px; text-align: right; padding: 4px 6px; font-size: 13px; }
+.ts-in.sm { width: 54px; }
+.roster-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--primary); color: #fff; padding: 10px 18px; border-radius: 999px; z-index: 20; }
 .empty { text-align: center; padding: 40px 20px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .sticky-foot { display: none; }

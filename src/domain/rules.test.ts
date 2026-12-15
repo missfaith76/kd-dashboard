@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
-import { actualPersonDays, averagePriceGap, koDate, messengerText, priceState, scopeLabor, warnings, kzNow, logWorkers } from './rules';
+import { actualPersonDays, averagePriceGap, koDate, messengerText, priceState, scopeLabor, warnings, kzNow, logWorkers, payLines, countsFromPresent, daysInMonth } from './rules';
 import { parseQuote, quoteTemplate } from './quoteImport';
-import type { DailyLog, Material, Scope, Site } from './types';
+import type { DailyLog, Material, Scope, Site, Worker } from './types';
 
 const site: Site = { id: 's', name: '현장', client: '', contractor: '', city: '', startDate: '2026-12-01', fixedStaff: [], holidays: [] };
 const mat = (p: Partial<Material>): Material => ({
@@ -123,5 +123,29 @@ describe('견적 외 자재', () => {
   it('견적 단가 0이면 견적 외 상태이고 평균 오차에서 빠진다', () => {
     expect(priceState(base)).toBe('extra');
     expect(averagePriceGap([base, { ...base, id: 'y', quotedPrice: 100, actualPrice: 110 }])).toBeCloseTo(0.1);
+  });
+});
+
+describe('노무비 명세서 (샘플 숫자)', () => {
+  const w = (id: string, monthlyWage: number, kind: Worker['kind'] = 'localSkilled'): Worker => ({ id, siteId: 's', name: id, nameRu: '', kind, monthlyWage, leftOn: null });
+  const days = (ids: string[], n: number) => Array.from({ length: n }, (_, i) => log({ id: `s:2026-12-${String(i + 1).padStart(2, '0')}`, date: `2026-12-${String(i + 1).padStart(2, '0')}`, present: ids }));
+  it('일할 = 월급 × 출근일 ÷ 기준일수, 실수령 = 총계 − 통장급여', () => {
+    const logs = days(['bek', 'ask'], 14);
+    const sheet = { id: 's:2026-12', siteId: 's', month: '2026-12', baseDays: 31, rows: { ask: { overtime: 0, fixedPay: 0, advance: 90000, daysOverride: null } } };
+    const [bek, ask] = payLines('2026-12', [w('bek', 450000), w('ask', 500000)], logs, sheet);
+    expect(bek.subtotal).toBe(203226);
+    expect(ask.subtotal).toBe(225806);
+    expect(ask.net).toBe(135806);
+  });
+  it('출근일 수정값과 고정 지급액', () => {
+    const sheet = { id: 's:2026-12', siteId: 's', month: '2026-12', baseDays: 31, rows: { ev: { overtime: 0, fixedPay: 0, advance: 150000, daysOverride: 8 }, bu: { overtime: 0, fixedPay: 250000, advance: 0, daysOverride: null } } };
+    const [ev, bu] = payLines('2026-12', [w('ev', 400000), w('bu', 0)], days(['ev'], 7), sheet);
+    expect(ev.subtotal).toBe(103226);
+    expect(ev.net).toBe(-46774);
+    expect(bu.total).toBe(250000);
+  });
+  it('기준일수 기본값은 그 달 일수, 체크 명단으로 직종별 인원 계산', () => {
+    expect(daysInMonth('2026-02')).toBe(28);
+    expect(countsFromPresent(['a', 'b', 'c'], [w('a', 1), w('b', 1, 'korean'), w('c', 1, 'localHelper')])).toEqual({ localSkilled: 1, localHelper: 1, korean: 1 });
   });
 });
