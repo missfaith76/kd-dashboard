@@ -1,7 +1,8 @@
 // ⑤ 현장 정보: 현장 등록, 고정 관리 인원, 휴무일, 견적 엑셀 가져오기, 작업범위별 계획 대비 실적, 백업.
 import { useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { toast, SaveBadge } from '../App';
+import { toast, SaveBadge, Account } from '../App';
+import { useCloud } from '../store/cloud';
 import { parseQuote, quoteTemplate, type ImportResult } from '../domain/quoteImport';
 import { fmtPct, scopeLabor } from '../domain/rules';
 import { WORKER_LABEL, type Site } from '../domain/types';
@@ -198,6 +199,7 @@ function ScopeTable({ site }: { site: Site }) {
 }
 
 function Backup() {
+  const signedIn = !!useCloud().session;
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<File | null>(null);
   const download = () => {
@@ -221,8 +223,8 @@ function Backup() {
   };
   return (
     <section className="panel">
-      <h2>백업 (체험 모드)</h2>
-      <p className="sub">지금은 이 브라우저에만 저장됩니다. 클라우드 연결 전까지는 가끔 백업 파일을 내려받아 두세요. 사진은 백업 파일에 들어가지 않습니다.</p>
+      <h2>{signedIn ? '백업' : '백업 (체험 모드)'}</h2>
+      <p className="sub">{signedIn ? '데이터는 클라우드에 저장됩니다. 따로 보관하고 싶을 때 백업 파일을 내려받으세요. 사진은 백업 파일에 들어가지 않습니다.' : '지금은 이 브라우저에만 저장됩니다. 가끔 백업 파일을 내려받아 두세요. 사진은 백업 파일에 들어가지 않습니다.'}</p>
       <div className="row">
         <button className="btn" onClick={download}>백업 내려받기</button>
         <button className="btn" onClick={() => fileRef.current?.click()}>백업 불러오기</button>
@@ -295,6 +297,7 @@ export function SiteInfo() {
         <Holidays site={site} />
       </div>
       <Backup />
+      <Account className="m-only panel acct-m" />
     </>
   );
 }

@@ -157,3 +157,20 @@ pre.msg { margin: 0; background: var(--soft); border-radius: 8px; padding: 14px;
   .sticky-foot .btn { flex: 1; }
 }
 @media (min-width: 761px) { .m-only { display: none !important; } }
+
+/* 로그인 */
+.login { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; }
+.login-box { width: 100%; max-width: 380px; }
+.login-box h1 { margin: 0; font-size: 22px; }
+.login-links { justify-content: center; gap: 4px 14px; flex-wrap: wrap; }
+.linkbtn { background: none; border: 0; color: var(--focus); text-decoration: underline; padding: 8px 4px; min-height: 44px; cursor: pointer; font-size: 14px; }
+.linkbtn.trial { color: var(--muted); }
+.login-ok { margin: 0; color: var(--green); font-size: 14px; }
+.login-err { margin: 0; color: var(--red); font-size: 14px; }
+.pill.ok { background: #eef7ef; border-color: #9cc9a0; }
+.pill.err { background: var(--red-bg); border-color: var(--red); }
+.side .acct { margin-top: auto; font-size: 12px; color: #bbb; display: flex; flex-direction: column; gap: 4px; padding: 8px; word-break: break-all; }
+.side .acct button { background: none; border: 1px solid #555; color: #eee; border-radius: 6px; padding: 6px; min-height: 36px; cursor: pointer; }
+.migrate { border-color: var(--orange-line); background: var(--orange-bg); }
+.acct-m { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; word-break: break-all; }
+.acct-m button { border: 1px solid #c9c9c9; background: #fff; border-radius: 8px; padding: 8px 12px; min-height: 44px; flex: none; }
