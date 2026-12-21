@@ -238,7 +238,7 @@ function exportBook(site: Site, all: CashEntry[], month: string) {
   XLSX.utils.book_append_sheet(wb, usageSheet(usageList(site, all, month, 18)), '경비사용내역서');
   XLSX.utils.book_append_sheet(wb, cashBookSheet(site, cashMonth(site, all, month)), `출납부(${month.slice(0, 4)}년${Number(month.slice(5))}월)`);
   try {
-    XLSX.writeFile(wb, `출납보고서_${site.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}_${month}.xlsx`);
+    XLSX.writeFile(wb, `출납보고서_${site.name.replace(/[^\p{L}\p{N}_-]+/gu, '_').replace(/^_+|_+$/g, "")}_${month}.xlsx`);
   } catch {
     toast('이 화면에서는 파일 내려받기가 막혀 있습니다');
   }

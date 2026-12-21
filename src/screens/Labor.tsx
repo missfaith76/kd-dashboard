@@ -254,7 +254,7 @@ function exportXlsx(site: Site, month: string, base: number, lines: PayLine[]) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, `${Number(m)}월`);
   try {
-    XLSX.writeFile(wb, `노무비명세서_${site.name.replace(/[^\p{L}\p{N}_-]+/gu, "_")}_${month}.xlsx`);
+    XLSX.writeFile(wb, `노무비명세서_${site.name.replace(/[^\p{L}\p{N}_-]+/gu, "_").replace(/^_+|_+$/g, "")}_${month}.xlsx`);
   } catch {
     toast('이 화면에서는 파일 내려받기가 막혀 있습니다');
   }
