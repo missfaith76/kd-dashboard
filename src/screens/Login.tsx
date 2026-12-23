@@ -77,7 +77,8 @@ export function NoAccess({ email, onOut }: { email: string; onOut: () => void })
     <div className="login">
       <div className="panel login-box">
         <h1>아직 권한이 없습니다</h1>
-        <p className="sub">{email} 계정은 가입되었지만, 소유자가 아직 이 계정을 초대하지 않았습니다. 소유자에게 권한을 요청해 주세요.</p>
+        <p className="sub">{email} 계정은 가입되었지만, 소유자가 아직 권한을 주지 않았습니다. 소유자에게 권한을 요청하고, 받았다면 아래 버튼을 눌러 주세요.</p>
+        <button className="btn primary" onClick={() => location.reload()}>권한 다시 확인</button>
         <button className="btn" onClick={onOut}>로그아웃</button>
       </div>
     </div>

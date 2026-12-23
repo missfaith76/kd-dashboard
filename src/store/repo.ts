@@ -61,7 +61,8 @@ function persist() {
 }
 
 /** 바뀐 기록 알림 (클라우드 동기화가 듣는다) */
-export interface Change { kind: Collection | 'settings'; id: string; data: unknown; deleted: boolean }
+export interface Change { kind: Collection | 'settings'; id: string; data: unknown; deleted: boolean; siteId?: string | null }
+export const siteOf = (kind: string, r: { id: string; siteId?: string }) => (kind === 'sites' ? r.id : r.siteId ?? null);
 let changeHook: ((c: Change[]) => void) | null = null;
 export const setChangeHook = (h: typeof changeHook) => { changeHook = h; };
 
@@ -74,9 +75,9 @@ export function diff(a: DB, b: DB): Change[] {
     const seen = new Set<string>();
     for (const r of B) {
       seen.add(r.id);
-      if (old.get(r.id) !== r) out.push({ kind: k, id: r.id, data: r, deleted: false });
+      if (old.get(r.id) !== r) out.push({ kind: k, id: r.id, data: r, deleted: false, siteId: siteOf(k, r as Rec & { siteId?: string }) });
     }
-    for (const r of A) if (!seen.has(r.id)) out.push({ kind: k, id: r.id, data: null, deleted: true });
+    for (const r of A) if (!seen.has(r.id)) out.push({ kind: k, id: r.id, data: null, deleted: true, siteId: siteOf(k, r as Rec & { siteId?: string }) });
   }
   if (a.workTypes !== b.workTypes) out.push({ kind: 'settings', id: 'workTypes', data: b.workTypes, deleted: false });
   return out;
@@ -114,6 +115,22 @@ export function applyRemote(rows: Change[]) {
     }
     (next as unknown as Record<string, Rec[]>)[k] = [...map.values()];
   }
+  if (next.currentSiteId && !next.sites.some((s) => s.id === next.currentSiteId)) next.currentSiteId = next.sites[0]?.id ?? null;
+  db = next;
+  persist();
+  emit();
+}
+
+/** 볼 수 없게 된 현장의 기록을 이 기기에서 지운다 (다시 올리지 않음) */
+export function pruneSites(keep: (siteId: string) => boolean) {
+  const next: DB = { ...db };
+  let changed = false;
+  for (const k of COLLECTIONS) {
+    const list = next[k] as (Rec & { siteId?: string })[];
+    const kept = list.filter((r) => keep(siteOf(k, r) ?? ''));
+    if (kept.length !== list.length) { (next as unknown as Record<string, Rec[]>)[k] = kept; changed = true; }
+  }
+  if (!changed) return;
   if (next.currentSiteId && !next.sites.some((s) => s.id === next.currentSiteId)) next.currentSiteId = next.sites[0]?.id ?? null;
   db = next;
   persist();

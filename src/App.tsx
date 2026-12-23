@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { currentSite, getSaveError, readStore, TRIAL_KEY, useDB } from './store/repo';
-import { importTrialData, leaveTrial, signOut, syncNow, useCloud } from './store/cloud';
+import { canCreateSite, importTrialData, leaveTrial, siteRoleOf, signOut, syncNow, useCloud } from './store/cloud';
 import { cloudConfigured } from './config';
 import { Login, NewPassword, NoAccess } from './screens/Login';
+import { Settings } from './screens/Settings';
 import { Today } from './screens/Today';
 import { Daily } from './screens/Daily';
 import { Materials } from './screens/Materials';
@@ -14,13 +15,14 @@ import { SiteSwitcher } from './screens/SiteSwitcher';
 import { loadSample } from './store/sample';
 
 const VIEWS = [
-  { id: 'today', label: '① 오늘' },
-  { id: 'daily', label: '② 작업일보' },
-  { id: 'materials', label: '③ 자재·단가' },
-  { id: 'bills', label: '④ 기성' },
-  { id: 'site', label: '⑤ 현장 정보' },
-  { id: 'labor', label: '⑧ 노무비 명세서' },
-  { id: 'cash', label: '⑨ 출납부' },
+  { id: 'today', label: '① 오늘', money: false },
+  { id: 'daily', label: '② 작업일보', money: false },
+  { id: 'materials', label: '③ 자재·단가', money: true },
+  { id: 'bills', label: '④ 기성', money: true },
+  { id: 'site', label: '⑤ 현장 정보', money: false },
+  { id: 'labor', label: '⑧ 노무비 명세서', money: true },
+  { id: 'cash', label: '⑨ 출납부', money: true },
+  { id: 'settings', label: '⑦ 설정', money: false },
 ] as const;
 export type View = (typeof VIEWS)[number]['id'];
 
@@ -80,7 +82,7 @@ export function Account({ className = '' }: { className?: string }) {
   if (!cloudConfigured()) return null;
   if (cloud.trial) return <div className={`acct ${className}`}><span>체험 모드</span><button onClick={leaveTrial}>로그인하러 가기</button></div>;
   if (!cloud.session) return null;
-  const roleLabel = cloud.role === 'owner' ? '소유자' : cloud.role === 'editor' ? '입력 담당' : '보기 전용';
+  const roleLabel = cloud.role === 'owner' ? '소유자' : cloud.role === 'manager' ? '법인장' : '직원';
   return (
     <div className={`acct ${className}`}>
       <span>{cloud.session.user.email} · {roleLabel}</span>
@@ -129,10 +131,16 @@ export default function App() {
 }
 
 function Shell() {
-  const cloudTrial = useCloud().trial;
-  const view = useHash();
+  const cloud = useCloud();
+  const cloudTrial = cloud.trial;
   const db = useDB();
   const site = currentSite(db);
+  const siteRole = siteRoleOf(cloud, site?.id ?? null); // 체험 모드는 'owner'
+  const seeMoney = siteRole === 'owner' || siteRole === 'manager';
+  const readOnly = siteRole === 'viewer';
+  const mayCreate = canCreateSite(cloud);
+  const hashView = useHash();
+  const view: View = !seeMoney && VIEWS.find((v) => v.id === hashView)?.money ? 'today' : hashView;
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
     const on = (e: Event) => {
@@ -149,18 +157,24 @@ function Shell() {
       <nav className="side" aria-label="메뉴">
         <div className="brand">현장 대시보드</div>
         <SiteSwitcher className="pc-only" />
-        {VIEWS.map((v) => (
+        {VIEWS.filter((v) => (seeMoney || !v.money) && (v.id !== 'settings' || cloud.session)).map((v) => (
           <a key={v.id} href={`#${v.id}`} className={view === v.id ? 'on' : ''} aria-current={view === v.id ? 'page' : undefined}>{v.label}</a>
         ))}
         <span>보고서 (추가 구축)</span>
         <span>⑥ 분석 (추가 구축)</span>
-        <span>⑦ 설정 (추가 구축)</span>
         <Account className="pc-only" />
       </nav>
       <main className="main">
         <SiteSwitcher className="m-only" />
         <MigrateTrial />
-        {!site && view !== 'site' ? (
+        {readOnly && <div className="panel ro-note"><p className="sub" style={{ margin: 0 }}>보기 전용 권한입니다. 내용을 볼 수만 있고 바꿀 수는 없습니다.</p></div>}
+        <fieldset className="ro" disabled={readOnly && view !== 'settings'}>
+        {!site && !mayCreate && view !== 'settings' ? (
+          <div className="panel empty">
+            <h1>배정된 현장이 없습니다</h1>
+            <p className="sub">소유자나 현장 법인장이 현장 권한을 주면 여기에 나타납니다. 받았다면 새로고침해 주세요.</p>
+          </div>
+        ) : !site && view !== 'site' && view !== 'settings' ? (
           <div className="panel empty">
             <h1>현장을 먼저 등록하세요</h1>
             <p className="sub">현장을 등록하고 견적 엑셀을 가져오면 일보와 자재 화면을 쓸 수 있습니다.</p>
@@ -169,7 +183,8 @@ function Shell() {
               {(!cloudConfigured() || cloudTrial) && <button className="btn" onClick={() => { loadSample(); location.hash = 'today'; }}>예시 데이터로 둘러보기</button>}
             </div>
           </div>
-        ) : view === 'today' ? <Today /> : view === 'daily' ? <Daily /> : view === 'materials' ? <Materials /> : view === 'labor' ? <Labor /> : view === 'cash' ? <Cash /> : view === 'bills' ? <Bills /> : <SiteInfo />}
+        ) : view === 'today' ? <Today /> : view === 'daily' ? <Daily /> : view === 'materials' ? <Materials /> : view === 'labor' ? <Labor /> : view === 'cash' ? <Cash /> : view === 'bills' ? <Bills /> : view === 'settings' ? <Settings /> : <SiteInfo />}
+        </fieldset>
       </main>
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>

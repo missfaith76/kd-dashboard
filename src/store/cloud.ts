@@ -4,13 +4,15 @@ import { get as idbGet } from 'idb-keyval';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 import { SUPABASE_KEY, SUPABASE_URL, cloudConfigured } from '../config';
-import { applyRemote, diff, emptyDB, getDB, setBlobHook, setChangeHook, switchStore, TRIAL_KEY, type Change } from './repo';
+import { applyRemote, diff, emptyDB, getDB, pruneSites, setBlobHook, setChangeHook, switchStore, TRIAL_KEY, type Change } from './repo';
 
-export type Role = 'owner' | 'editor' | 'viewer';
+export type Role = 'owner' | 'manager' | 'staff';            // 전체 권한
+export type SiteRole = 'owner' | 'manager' | 'editor' | 'viewer'; // 현장 권한 (owner = 소유자라서 전부)
 export interface CloudState {
   ready: boolean;          // 로그인 상태 확인 끝
   session: Session | null;
   role: Role | null;       // null + session = 권한 없음(초대 전)
+  sites: Record<string, 'manager' | 'editor' | 'viewer'>; // 내가 배정된 현장
   trial: boolean;          // 로그인 없이 체험 모드
   pending: number;         // 아직 못 올린 기록 수
   syncing: boolean;
@@ -19,7 +21,7 @@ export interface CloudState {
   recovery: boolean;       // 비밀번호 재설정 링크로 들어옴
 }
 
-let state: CloudState = { ready: !cloudConfigured(), session: null, role: null, trial: !cloudConfigured(), pending: 0, syncing: false, lastSync: null, error: null, recovery: false };
+let state: CloudState = { ready: !cloudConfigured(), session: null, role: null, sites: {}, trial: !cloudConfigured(), pending: 0, syncing: false, lastSync: null, error: null, recovery: false };
 const listeners = new Set<() => void>();
 const set = (p: Partial<CloudState>) => { state = { ...state, ...p }; listeners.forEach((l) => l()); };
 export const useCloud = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => state);
@@ -28,16 +30,42 @@ export const getCloud = () => state;
 export const sb: SupabaseClient | null = cloudConfigured() ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
 
 // ---------- 못 올린 기록(outbox): 기기에 저장해 두어 창을 닫아도 남는다 ----------
-type Out = Record<string, { kind: string; id: string; data: unknown; deleted: boolean; updated_at: string }>;
+type Out = Record<string, { kind: string; id: string; site_id: string | null; data: unknown; deleted: boolean; updated_at: string }>;
 const outKey = (uid: string) => `kd-dashboard:outbox:${uid}`;
 const cursorKey = (uid: string) => `kd-dashboard:cursor:${uid}`;
 let uid: string | null = null;
 let outbox: Out = {};
 const saveOut = () => { if (uid) localStorage.setItem(outKey(uid), JSON.stringify(outbox)); set({ pending: Object.keys(outbox).length }); };
 
-function enqueue(ch: Change[]) {
+export const MONEY_KINDS = new Set(['materials', 'workers', 'timesheets', 'cash', 'bills']);
+
+/** 이 현장에서 내 권한 (서버 규칙과 같은 판단) */
+export function siteRoleOf(st: Pick<CloudState, 'session' | 'role' | 'sites' | 'trial'>, siteId: string | null): SiteRole | null {
+  if (!st.session) return 'owner'; // 체험 모드
+  if (st.role === 'owner') return 'owner';
+  if (!siteId) return null;
+  return st.sites[siteId] ?? null;
+}
+export const canCreateSite = (st: CloudState) => !st.session || st.role === 'owner' || st.role === 'manager';
+function canWrite(kind: string, siteId: string | null) {
+  if (state.role === 'owner') return true;
+  if (!state.role) return false;
+  if (kind === 'settings') return state.role === 'manager' || Object.values(state.sites).some((r) => r !== 'viewer');
+  const r = siteRoleOf(state, siteId);
+  return r === 'manager' || (r === 'editor' && !MONEY_KINDS.has(kind));
+}
+
+function enqueue(all: Change[]) {
+  // 법인장이 새로 만든 현장은 바로 그 현장의 manager
+  if (state.role === 'manager') {
+    const fresh = all.filter((c) => c.kind === 'sites' && !c.deleted && !state.sites[c.id]);
+    if (fresh.length) set({ sites: { ...state.sites, ...Object.fromEntries(fresh.map((c) => [c.id, 'manager' as const])) } });
+  }
+  // 권한 밖의 기록은 서버가 거절하므로 올리지 않는다(올릴 목록에 걸려 남지 않게)
+  const ch = all.filter((c) => canWrite(c.kind, c.siteId ?? null));
+  if (!ch.length) return;
   const at = new Date().toISOString();
-  for (const c of ch) outbox[`${c.kind}:${c.id}`] = { kind: c.kind, id: c.id, data: c.deleted ? null : c.data, deleted: c.deleted, updated_at: at };
+  for (const c of ch) outbox[`${c.kind}:${c.id}`] = { kind: c.kind, id: c.id, site_id: c.siteId ?? null, data: c.deleted ? null : c.data, deleted: c.deleted, updated_at: at };
   saveOut();
   schedule(1500);
 }
@@ -84,9 +112,14 @@ export function syncNow(): Promise<void> {
     set({ syncing: true });
     try {
       // 1) 올리기
-      const items = Object.entries(outbox);
-      for (let i = 0; i < items.length; i += 200) {
-        const batch = items.slice(i, i + 200);
+      // 현장 기록을 먼저 따로 올린다(새 현장의 권한이 생긴 뒤에 나머지가 들어가도록)
+      const all = Object.entries(outbox);
+      const siteItems = all.filter(([, r]) => r.kind === 'sites');
+      const batches: (typeof all)[] = [];
+      if (siteItems.length) batches.push(siteItems);
+      const rest = all.filter(([, r]) => r.kind !== 'sites');
+      for (let i = 0; i < rest.length; i += 200) batches.push(rest.slice(i, i + 200));
+      for (const batch of batches) {
         const rows = batch.map(([, r]) => r);
         const { data, error } = await sb!.from('records').upsert(rows, { onConflict: 'kind,id' }).select('kind,id,data,deleted,updated_at');
         if (error) throw error;
@@ -122,6 +155,37 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
+// ---------- 내 권한 ----------
+interface Access { role: Role | null; sites: CloudState['sites'] }
+const accessKey = (u: string) => `kd-dashboard:access:${u}`;
+async function loadAccess(): Promise<Access> {
+  const saved: Access = JSON.parse(localStorage.getItem(accessKey(uid!)) ?? '{"role":null,"sites":{}}');
+  try {
+    await sb!.rpc('claim_owner');
+    const { data, error } = await sb!.rpc('my_access');
+    if (error) throw error;
+    const a = data as Access;
+    const now: Access = { role: a.role ?? null, sites: a.sites ?? {} };
+    if (JSON.stringify(now) !== JSON.stringify(saved)) {
+      localStorage.setItem(accessKey(uid!), JSON.stringify(now));
+      localStorage.removeItem(cursorKey(uid!)); // 권한이 바뀌면 처음부터 다시 받기
+      if (now.role !== 'owner') {
+        const pendingSites = new Set(Object.values(outbox).filter((r) => r.kind === 'sites').map((r) => r.id));
+        pruneSites((sid) => !!now.sites[sid] || pendingSites.has(sid));
+      }
+    }
+    return now;
+  } catch {
+    return saved; // 오프라인: 마지막으로 확인한 권한
+  }
+}
+/** 권한을 다시 확인 (설정 화면에서 바꾼 뒤, 또는 새 현장을 올린 뒤) */
+export async function refreshAccess() {
+  if (!sb || !uid) return;
+  const a = await loadAccess();
+  set({ role: a.role, sites: a.sites });
+}
+
 // ---------- 로그인 상태 ----------
 async function onSession(session: Session | null) {
   if (!session) {
@@ -129,7 +193,7 @@ async function onSession(session: Session | null) {
     setChangeHook(null);
     setBlobHook(null);
     switchStore(state.trial ? TRIAL_KEY : 'kd-dashboard:signed-out');
-    set({ session: null, role: null, ready: true, pending: 0 });
+    set({ session: null, role: null, sites: {}, ready: true, pending: 0 });
     return;
   }
   if (uid === session.user.id) { set({ session }); return; }
@@ -137,21 +201,14 @@ async function onSession(session: Session | null) {
   outbox = JSON.parse(localStorage.getItem(outKey(uid)) ?? '{}');
   blobQueue = JSON.parse(localStorage.getItem(blobKey(uid)) ?? '{}');
   switchStore(`kd-dashboard:cloud:${uid}`);
-  let role: Role | null = null;
-  try {
-    const { data } = await sb!.rpc('claim_owner');
-    role = (data as Role | null) ?? null;
-    if (role) localStorage.setItem(`kd-dashboard:role:${uid}`, role);
-  } catch {
-    role = (localStorage.getItem(`kd-dashboard:role:${uid}`) as Role | null) ?? null; // 오프라인: 마지막으로 확인한 권한
-  }
+  const access = await loadAccess();
   setChangeHook(enqueue);
   setBlobHook({
     put: (p) => { blobQueue[p] = 'put'; saveBlobs(); schedule(1500); },
     del: (p) => { blobQueue[p] = 'del'; saveBlobs(); schedule(1500); },
     get: async (p) => { const { data } = await sb!.storage.from('files').download(p); return data ?? undefined; },
   });
-  set({ session, role, ready: true, trial: false, pending: Object.keys(outbox).length });
+  set({ session, role: access.role, sites: access.sites, ready: true, trial: false, pending: Object.keys(outbox).length });
   void syncNow();
 }
 

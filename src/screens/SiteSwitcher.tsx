@@ -1,11 +1,13 @@
 // 현장 바꾸기: 데이터는 현장별로 따로 저장되고, 화면은 고른 현장 하나만 보여준다.
 import { toast } from '../App';
 import { update, useDB } from '../store/repo';
+import { canCreateSite, useCloud } from '../store/cloud';
 
 const NEW = '__new__';
 
 export function SiteSwitcher({ className }: { className?: string }) {
   const db = useDB();
+  const mayCreate = canCreateSite(useCloud());
   if (db.sites.length === 0) return null;
   const onChange = (v: string) => {
     if (v === NEW) {
@@ -22,7 +24,7 @@ export function SiteSwitcher({ className }: { className?: string }) {
       <select value={db.currentSiteId ?? NEW} onChange={(e) => onChange(e.target.value)} aria-label="현재 현장 바꾸기">
         {db.currentSiteId == null && <option value={NEW}>새 현장 등록 중…</option>}
         {db.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        {db.currentSiteId != null && <option value={NEW}>+ 새 현장 추가</option>}
+        {db.currentSiteId != null && mayCreate && <option value={NEW}>+ 새 현장 추가</option>}
       </select>
     </label>
   );

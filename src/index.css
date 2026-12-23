@@ -174,3 +174,16 @@ pre.msg { margin: 0; background: var(--soft); border-radius: 8px; padding: 14px;
 .migrate { border-color: var(--orange-line); background: var(--orange-bg); }
 .acct-m { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; word-break: break-all; }
 .acct-m button { border: 1px solid #c9c9c9; background: #fff; border-radius: 8px; padding: 8px 12px; min-height: 44px; flex: none; }
+.member-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.member-row:first-of-type { border-top: 0; }
+.member-act { gap: 8px; align-items: center; }
+.steps, .role-desc { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.btn.danger { border-color: var(--red); color: var(--red); }
+fieldset.ro { border: 0; padding: 0; margin: 0; min-width: 0; display: contents; }
+.ro-note { background: var(--soft); }
+.member-block { border-top: 1px solid var(--line); padding-bottom: 10px; }
+.member-block:first-of-type { border-top: 0; }
+.member-block .member-row { border-top: 0; }
+.site-roles { display: flex; flex-direction: column; gap: 6px; padding-left: 12px; border-left: 3px solid var(--line); }
+.site-role { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; flex-wrap: wrap; }
+.site-role select { min-width: 200px; }
